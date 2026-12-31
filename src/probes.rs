@@ -94,6 +94,9 @@ pub const WORKER_PROBE_JS: &str = r"self.onmessage = () => {
         languages: Array.from(navigator.languages || []),
         hardwareConcurrency: navigator.hardwareConcurrency || 0,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezoneOffset: new Date().getTimezoneOffset(),
+        janOffset: new Date(Date.UTC(2026, 0, 15, 12, 0, 0)).getTimezoneOffset(),
+        julOffset: new Date(Date.UTC(2026, 6, 15, 12, 0, 0)).getTimezoneOffset(),
         uaDataPlatform: navigator.userAgentData ? navigator.userAgentData.platform : null
     });
 };";
@@ -109,7 +112,8 @@ pub const WORKER_AND_IFRAME_JS: &str = r#"(async () => {
         platform: navigator.platform,
         languages: Array.from(navigator.languages || []),
         hardwareConcurrency: navigator.hardwareConcurrency || 0,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        uaDataPlatform: navigator.userAgentData ? navigator.userAgentData.platform : null
     };
     const worker = await new Promise((resolve, reject) => {
         const w = new Worker("/worker.js");
@@ -214,7 +218,11 @@ pub const GEO_LOCALE_SCREEN_JS: &str = r#"(() => ({
     availHeight: window.screen.availHeight,
     devicePixelRatio: window.devicePixelRatio,
     hoverHover: window.matchMedia("(hover: hover)").matches,
-    pointerFine: window.matchMedia("(pointer: fine)").matches
+    anyHoverHover: window.matchMedia("(any-hover: hover)").matches,
+    hoverNone: window.matchMedia("(hover: none)").matches,
+    pointerFine: window.matchMedia("(pointer: fine)").matches,
+    anyPointerFine: window.matchMedia("(any-pointer: fine)").matches,
+    pointerCoarse: window.matchMedia("(pointer: coarse)").matches
 }))()"#;
 
 /// Instrumentation page recording `mousemove`, `click`, `keydown`, and `wheel` kinematics.

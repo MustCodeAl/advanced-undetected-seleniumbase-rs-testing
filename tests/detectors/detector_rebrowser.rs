@@ -14,16 +14,43 @@ use serde_json::Value;
 const REBROWSER_URL: &str = "https://bot-detector.rebrowser.net/";
 const DETECTOR_TIMEOUT: Duration = Duration::from_secs(35);
 
-const REQUIRED_CHECKS: [&str; 5] = [
+const REQUIRED_CHECKS: [&str; 6] = [
     "navigatorWebdriver",
-    "userAgent",
     "sourceurlLeak",
     "dummyFn",
     "exposeFunctionLeak",
+    "platformMismatch",
+    "workerConsistency",
 ];
 
 const REBROWSER_READY_JS: &str = r#"(() => {
-    if (Array.isArray(window.__rebrowser_results) && window.__rebrowser_results.length >= 5) {
+    const required = [
+        "navigatorwebdriver",
+        "sourceurlleak",
+        "dummyfn",
+        "exposefunctionleak",
+        "platformmismatch",
+        "workerconsistency"
+    ];
+    const hasAllKeys = (payload) => {
+        const seen = new Set();
+        if (Array.isArray(payload)) {
+            for (const item of payload) {
+                if (item && typeof item === "object") {
+                    const raw = item.type || item.name || item.id || "";
+                    const key = String(raw).toLowerCase().replace(/[^a-z0-9]/g, "");
+                    if (key) seen.add(key);
+                }
+            }
+        } else if (payload && typeof payload === "object") {
+            for (const k of Object.keys(payload)) {
+                const key = String(k).toLowerCase().replace(/[^a-z0-9]/g, "");
+                if (key) seen.add(key);
+            }
+        }
+        return required.every((k) => seen.has(k));
+    };
+    if (window.__rebrowser_results && hasAllKeys(window.__rebrowser_results)) {
         return true;
     }
     const area = document.querySelector('#detections-json');
@@ -31,22 +58,21 @@ const REBROWSER_READY_JS: &str = r#"(() => {
         const text = (area.value || area.textContent || "").trim();
         if (text.length > 20 && (text.startsWith("[") || text.startsWith("{"))) {
             try {
-                const parsed = JSON.parse(text);
-                if (Array.isArray(parsed) ? parsed.length >= 5 : Object.keys(parsed).length >= 5) {
+                if (hasAllKeys(JSON.parse(text))) {
                     return true;
                 }
             } catch (_err) {}
         }
     }
     const rows = Array.from(document.querySelectorAll("table tr"));
-    const populated = rows.filter((row) => {
-        const text = (row.innerText || "").toLowerCase();
-        return text.includes("navigatorwebdriver")
-            || text.includes("sourceurlleak")
-            || text.includes("dummyfn")
-            || text.includes("exposefunctionleak");
-    });
-    return populated.length >= 4;
+    const seenRows = new Set();
+    for (const row of rows) {
+        const text = (row.innerText || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        for (const key of required) {
+            if (text.includes(key)) seenRows.add(key);
+        }
+    }
+    return seenRows.size === required.length;
 })()"#;
 
 const REBROWSER_EXTRACT_JS: &str = r#"(() => {

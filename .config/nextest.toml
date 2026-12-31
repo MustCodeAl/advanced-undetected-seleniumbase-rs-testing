@@ -1,0 +1,12 @@
+[profile.default]
+retries = 0
+
+# Serialize WebDriver/chromedriver tests so parallel processes never race on
+# auto-downloading and patching `downloaded_drivers/chromedriver`.
+[test-groups]
+webdriver = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "binary(l0_all_engine_modes) | binary(l0_drivers_and_firefox) | binary(l0_headed_vs_headless_parity) | binary(l0_profile_persistence) | binary(l0_captcha_solving) | binary(l0_multi_browser_families) | binary(l0_uc_reconnect_persistence) | binary(detector_turnstile_and_antibot)"
+test-group = "webdriver"
+slow-timeout = { period = "90s", terminate-after = 3 }

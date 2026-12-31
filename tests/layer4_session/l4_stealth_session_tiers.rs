@@ -60,14 +60,16 @@ async fn verify_tier_on_loopback(
     expected_preset: StealthPreset,
     server: &LoopbackServer,
 ) -> Result<()> {
-    let mut session = builder
-        .network_access(NetworkAccess::AllowPrivate)
-        .headless(headless_from_env())
-        .timeout(LOOPBACK_TIMEOUT)
-        .build()
-        .await?;
+    let mut session = Box::pin(
+        builder
+            .network_access(NetworkAccess::AllowPrivate)
+            .headless(headless_from_env())
+            .timeout(LOOPBACK_TIMEOUT)
+            .build(),
+    )
+    .await?;
 
-    let check = async {
+    let check = Box::pin(async {
         require(
             session.preset() == expected_preset,
             format!(
@@ -77,12 +79,14 @@ async fn verify_tier_on_loopback(
         )?;
 
         let url = server.url("/echo-headers");
-        let response = session
-            .get(url.as_str())
-            .via_http()
-            .protocol(WireProtocol::Http1)
-            .send()
-            .await?;
+        let response = Box::pin(
+            session
+                .get(url.as_str())
+                .via_http()
+                .protocol(WireProtocol::Http1)
+                .send(),
+        )
+        .await?;
         require(
             response.status() == 200 && response.is_success(),
             format!(
@@ -94,7 +98,7 @@ async fn verify_tier_on_loopback(
         let ua = extract_user_agent(&json_body, "loopback StealthRequest")?;
         verify_impersonated_user_agent(ua, "loopback StealthRequest User-Agent")?;
 
-        let fetched: HybridFetch = session.fetch(&url).await?;
+        let fetched: HybridFetch = Box::pin(session.fetch(&url)).await?;
         require(
             fetched.status == 200 && fetched.attempts >= 1,
             format!(
@@ -105,10 +109,10 @@ async fn verify_tier_on_loopback(
         let fetch_json: Value = serde_json::from_str(&fetched.body)?;
         let fetch_ua = extract_user_agent(&fetch_json, "loopback HybridFetch")?;
         verify_impersonated_user_agent(fetch_ua, "loopback HybridFetch User-Agent")
-    }
+    })
     .await;
 
-    let close_res = session.close().await;
+    let close_res = Box::pin(session.close()).await;
     check?;
     close_res?;
     Ok(())
@@ -118,14 +122,16 @@ async fn verify_tier_on_httpbin(
     builder: StealthSessionBuilder,
     expected_preset: StealthPreset,
 ) -> Result<()> {
-    let mut session = builder
-        .headless(headless_from_env())
-        .escalation(EscalationMode::HttpOnly)
-        .timeout(LIVE_TIMEOUT)
-        .build()
-        .await?;
+    let mut session = Box::pin(
+        builder
+            .headless(headless_from_env())
+            .escalation(EscalationMode::HttpOnly)
+            .timeout(LIVE_TIMEOUT)
+            .build(),
+    )
+    .await?;
 
-    let check = async {
+    let check = Box::pin(async {
         require(
             session.preset() == expected_preset,
             format!(
@@ -133,7 +139,7 @@ async fn verify_tier_on_httpbin(
                 session.preset()
             ),
         )?;
-        let response = session.get(HTTPBIN_HEADERS_URL).via_http().send().await?;
+        let response = Box::pin(session.get(HTTPBIN_HEADERS_URL).via_http().send()).await?;
         require(
             response.status() == 200 && response.is_success(),
             format!(
@@ -144,10 +150,10 @@ async fn verify_tier_on_httpbin(
         let payload: Value = response.json().map_err(HybridError::from)?;
         let ua = extract_user_agent(&payload, "httpbin /headers")?;
         verify_impersonated_user_agent(ua, "httpbin User-Agent")
-    }
+    })
     .await;
 
-    let close_res = session.close().await;
+    let close_res = Box::pin(session.close()).await;
     check?;
     close_res?;
     Ok(())
@@ -156,16 +162,43 @@ async fn verify_tier_on_httpbin(
 #[tokio::test]
 async fn stealth_session_fast_balanced_strict_echo_headers_on_loopback() -> Result<()> {
     let server = LoopbackServer::start().await?;
-    verify_tier_on_loopback(StealthSession::fast(), StealthPreset::Fast, &server).await?;
-    verify_tier_on_loopback(StealthSession::balanced(), StealthPreset::Balanced, &server).await?;
-    verify_tier_on_loopback(StealthSession::strict(), StealthPreset::Strict, &server).await?;
+    Box::pin(verify_tier_on_loopback(
+        StealthSession::fast(),
+        StealthPreset::Fast,
+        &server,
+    ))
+    .await?;
+    Box::pin(verify_tier_on_loopback(
+        StealthSession::balanced(),
+        StealthPreset::Balanced,
+        &server,
+    ))
+    .await?;
+    Box::pin(verify_tier_on_loopback(
+        StealthSession::strict(),
+        StealthPreset::Strict,
+        &server,
+    ))
+    .await?;
     Ok(())
 }
 
 #[tokio::test]
 async fn stealth_session_tiers_impersonate_headers_against_httpbin() -> Result<()> {
-    verify_tier_on_httpbin(StealthSession::fast(), StealthPreset::Fast).await?;
-    verify_tier_on_httpbin(StealthSession::balanced(), StealthPreset::Balanced).await?;
-    verify_tier_on_httpbin(StealthSession::strict(), StealthPreset::Strict).await?;
+    Box::pin(verify_tier_on_httpbin(
+        StealthSession::fast(),
+        StealthPreset::Fast,
+    ))
+    .await?;
+    Box::pin(verify_tier_on_httpbin(
+        StealthSession::balanced(),
+        StealthPreset::Balanced,
+    ))
+    .await?;
+    Box::pin(verify_tier_on_httpbin(
+        StealthSession::strict(),
+        StealthPreset::Strict,
+    ))
+    .await?;
     Ok(())
 }
