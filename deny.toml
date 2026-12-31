@@ -31,6 +31,7 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
     "https://github.com/MustCodeAl/seleniumbase-rs",
+    "https://gitlab.com/seleniumbaserust/seleniumbase-rs",
     "https://github.com/MustCodeAl/seleniumbase-rs-stealth",
     "https://github.com/MustCodeAl/seleniumbase-rs-plugins",
     "https://github.com/plabayo/rama",
