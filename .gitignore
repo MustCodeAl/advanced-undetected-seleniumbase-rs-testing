@@ -1,5 +1,9 @@
 /target
+.cargo/
+.cargo-audit/
+.mise/
 .unsloppy/
+.unsloppy-bin/
 .deslop/
 .tokensave/
 latest_logs/
