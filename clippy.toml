@@ -1,0 +1,38 @@
+max-fn-params-bools = 0
+allow-unwrap-in-tests = false
+allow-expect-in-tests = true
+allow-print-in-tests = true
+doc-valid-idents = [
+    "WebDriver",
+    "WebRTC",
+    "WebGL",
+    "WebGPU",
+    "WebKit",
+    "WebSocket",
+    "JavaScript",
+    "BoringSSL",
+    "macOS",
+    "iOS",
+    "DevTools",
+    "ClientHello",
+    "BotD",
+    "PixelScan",
+    "BrowserLeaks",
+    "BrowserScan",
+    "CreepJS",
+    "FingerprintJS",
+    "Cloudflare",
+    "Turnstile",
+    "reCAPTCHA",
+    "hCaptcha",
+    "DataDome",
+    "PerimeterX",
+    "GitLab",
+    "GitHub",
+    "Chromium",
+    "OffscreenCanvas",
+    "AudioContext",
+    "OfflineAudioContext",
+    "ServiceWorker",
+    "SharedWorker",
+]

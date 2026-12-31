@@ -1,0 +1,9 @@
+/target
+.unsloppy/
+.deslop/
+.tokensave/
+latest_logs/
+downloaded_drivers/
+downloaded_files/
+mise.local.toml
+.DS_Store

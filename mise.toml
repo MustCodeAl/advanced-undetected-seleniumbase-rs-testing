@@ -1,0 +1,70 @@
+# Tools and tasks for advanced-undetected-seleniumbase-rs-testing (https://mise.jdx.dev).
+
+[tools]
+rust = "1.101"
+cargo-deny = "latest"
+cargo-nextest = "latest"
+
+[tasks.fmt]
+description = "Formatting check"
+run = "cargo fmt --all -- --check"
+
+[tasks.fmt-fix]
+description = "Format all Rust sources"
+run = "cargo fmt --all"
+
+[tasks.check]
+description = "Compile check across default targets (zero BoringSSL)"
+env = { CARGO_BUILD_JOBS = "2", CARGO_PROFILE_DEV_DEBUG = "0" }
+run = "cargo check --all-targets"
+
+[tasks.lint]
+description = "Clippy across default targets (-D warnings, zero BoringSSL)"
+env = { CARGO_BUILD_JOBS = "2", CARGO_PROFILE_DEV_DEBUG = "0" }
+run = "cargo clippy --all-targets -- -D warnings"
+
+[tasks.lint-network]
+description = "Clippy with BoringSSL network/MITM feature enabled (-D warnings)"
+env = { CARGO_BUILD_JOBS = "2", CARGO_PROFILE_DEV_DEBUG = "0" }
+run = "cargo clippy --all-targets --features network -- -D warnings"
+
+[tasks.test-offline]
+description = "Run offline Layer 0/1/2/3a, plugin, and harness tests (no browser required)"
+env = { CARGO_BUILD_JOBS = "2", CARGO_PROFILE_DEV_DEBUG = "0" }
+run = "cargo nextest run --lib --test l0_binary_patching --test l1_cross_os_browser_coherence --test l1_seeded_determinism_and_schema --test l2_multi_family_evasion_plans --test l3_wire_specs_all_families && cargo nextest run --test l0_input_speed_smoothness --test l0_captcha_solving --test l2_devices_spoofing --test l2_persistent_identities --test plugins_stealth_and_containers -E 'test(offline_)'"
+
+[tasks.nextest]
+description = "Compile all default test targets via nextest (no live browser run)"
+env = { CARGO_BUILD_JOBS = "2", CARGO_PROFILE_DEV_DEBUG = "0" }
+run = "cargo nextest run --no-tests=pass --no-run"
+
+[tasks.unsloppy]
+description = "Run unsloppy static checks across the repository"
+run = "unsloppy check --verbose"
+
+[tasks.unsloppy-changed]
+description = "Run strict unsloppy static checks on uncommitted changes"
+run = "unsloppy check --changed --strict --verbose"
+
+[tasks.unsloppy-gate]
+description = "Run full unsloppy gate verification and emit .unsloppy/receipt.json"
+run = "unsloppy gate --phase post-build --receipt .unsloppy/receipt.json"
+
+[tasks.deny]
+description = "Dependency policy check (licenses, bans, advisories, sources)"
+run = "cargo deny check"
+
+[tasks.audit]
+description = "RustSec advisory check"
+run = "cargo audit"
+
+[tasks.gate]
+description = "fmt, check, lint, offline nextest, unsloppy, and deny"
+run = [
+  { task = "fmt" },
+  { task = "check" },
+  { task = "lint" },
+  { task = "test-offline" },
+  { task = "unsloppy" },
+  { task = "deny" },
+]

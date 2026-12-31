@@ -1,0 +1,245 @@
+[package]
+name = "advanced-undetected-seleniumbase-rs-testing"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+default = []
+# Enables BoringSSL wire impersonation (TLS/JA3/JA4/H2/H3), live MitmProxy, and StealthSession/HybridSession tests.
+network = ["seleniumbase-rs-stealth/network"]
+
+[dependencies]
+http = "1"
+seleniumbase-rs = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs", tag = "v0.20.0", features = ["testing", "test-util", "plugins", "plugin-shield", "plugin-browser", "plugin-proxy-health", "plugin-block-resources"] }
+seleniumbase-rs-stealth = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs-stealth", rev = "14dce8477222334b2569284f37f3ed612517d660" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+antibot-detector = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs-plugins", rev = "e520df135d2c763d5f0d9d2af26033b067ae06b1" }
+seleniumbase-rs-playwright = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs", tag = "v0.20.0" }
+seleniumbase-rs-plugin-block-resources = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs-plugins", rev = "e520df135d2c763d5f0d9d2af26033b067ae06b1" }
+seleniumbase-rs-plugin-browser = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs-plugins", rev = "e520df135d2c763d5f0d9d2af26033b067ae06b1" }
+seleniumbase-rs-plugin-proxy-health = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs-plugins", rev = "e520df135d2c763d5f0d9d2af26033b067ae06b1" }
+seleniumbase-rs-plugin-shield = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs-plugins", rev = "e520df135d2c763d5f0d9d2af26033b067ae06b1" }
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "warn"
+panic_in_result_fn = "warn"
+missing_assert_message = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+clone_on_ref_ptr = "warn"
+redundant_clone = "warn"
+rc_buffer = "warn"
+string_add = "warn"
+wildcard_imports = "warn"
+dbg_macro = "warn"
+todo = "warn"
+as_conversions = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+module_inception = "allow"
+enum_glob_use = "allow"
+
+[[test]]
+name = "l0_navigator_and_globals"
+path = "tests/layer0_core/l0_navigator_and_globals.rs"
+
+[[test]]
+name = "l0_cdp_runtime_leak"
+path = "tests/layer0_core/l0_cdp_runtime_leak.rs"
+
+[[test]]
+name = "l0_webrtc_ip_leak"
+path = "tests/layer0_core/l0_webrtc_ip_leak.rs"
+
+[[test]]
+name = "l0_human_kinematics"
+path = "tests/layer0_core/l0_human_kinematics.rs"
+
+[[test]]
+name = "l0_uc_reconnect_persistence"
+path = "tests/layer0_core/l0_uc_reconnect_persistence.rs"
+
+[[test]]
+name = "l0_context_isolation"
+path = "tests/layer0_core/l0_context_isolation.rs"
+
+[[test]]
+name = "l0_multi_browser_families"
+path = "tests/layer0_core/l0_multi_browser_families.rs"
+
+[[test]]
+name = "l0_binary_patching"
+path = "tests/layer0_core/l0_binary_patching.rs"
+
+[[test]]
+name = "l0_drivers_and_firefox"
+path = "tests/layer0_core/l0_drivers_and_firefox.rs"
+
+[[test]]
+name = "l0_headed_vs_headless_parity"
+path = "tests/layer0_core/l0_headed_vs_headless_parity.rs"
+
+[[test]]
+name = "l0_all_engine_modes"
+path = "tests/layer0_core/l0_all_engine_modes.rs"
+
+[[test]]
+name = "l0_playwright_stealth_mode"
+path = "tests/layer0_core/l0_playwright_stealth_mode.rs"
+
+[[test]]
+name = "l0_profile_persistence"
+path = "tests/isolation/l0_profile_persistence.rs"
+
+[[test]]
+name = "l0_input_speed_smoothness"
+path = "tests/layer0_core/l0_input_speed_smoothness.rs"
+
+[[test]]
+name = "l0_supercookie_and_storage_isolation"
+path = "tests/isolation/l0_supercookie_and_storage_isolation.rs"
+
+[[test]]
+name = "l0_captcha_solving"
+path = "tests/layer0_core/l0_captcha_solving.rs"
+
+[[test]]
+name = "l1_cross_os_browser_coherence"
+path = "tests/layer1_identity/l1_cross_os_browser_coherence.rs"
+
+[[test]]
+name = "l1_seeded_determinism_and_schema"
+path = "tests/layer1_identity/l1_seeded_determinism_and_schema.rs"
+
+[[test]]
+name = "l2_stealth_layer_consistency"
+path = "tests/layer2_client/l2_stealth_layer_consistency.rs"
+
+[[test]]
+name = "l2_worker_and_iframe_parity"
+path = "tests/layer2_client/l2_worker_and_iframe_parity.rs"
+
+[[test]]
+name = "l2_canvas_webgl_audio_media"
+path = "tests/layer2_client/l2_canvas_webgl_audio_media.rs"
+
+[[test]]
+name = "l2_geo_locale_timezone_screen"
+path = "tests/layer2_client/l2_geo_locale_timezone_screen.rs"
+
+[[test]]
+name = "l2_multi_family_evasion_plans"
+path = "tests/layer2_client/l2_multi_family_evasion_plans.rs"
+
+[[test]]
+name = "l2_mimic_and_spoofing"
+path = "tests/layer2_client/l2_mimic_and_spoofing.rs"
+
+[[test]]
+name = "l2_cross_level_spoof_leaks"
+path = "tests/layer2_client/l2_cross_level_spoof_leaks.rs"
+
+[[test]]
+name = "l2_emulated_hardware_os_tz_matrix"
+path = "tests/layer2_client/l2_emulated_hardware_os_tz_matrix.rs"
+
+[[test]]
+name = "l2_devices_spoofing"
+path = "tests/layer2_client/l2_devices_spoofing.rs"
+
+[[test]]
+name = "l2_persistent_identities"
+path = "tests/layer2_client/l2_persistent_identities.rs"
+
+[[test]]
+name = "l3_wire_specs_all_families"
+path = "tests/layer3_network/l3_wire_specs_all_families.rs"
+
+[[test]]
+name = "l3_wire_tls_ja3_ja4_h2_live"
+path = "tests/layer3_network/l3_wire_tls_ja3_ja4_h2_live.rs"
+
+[[test]]
+name = "l3_mitm_chrome_header_parity"
+path = "tests/layer3_network/l3_mitm_chrome_header_parity.rs"
+
+[[test]]
+name = "l3_http3_quic_and_ws_mitm"
+path = "tests/layer3_network/l3_http3_quic_and_ws_mitm.rs"
+
+[[test]]
+name = "l4_cdp_session_and_ledger"
+path = "tests/layer4_session/l4_cdp_session_and_ledger.rs"
+
+[[test]]
+name = "l4_stealth_session_tiers"
+path = "tests/layer4_session/l4_stealth_session_tiers.rs"
+
+[[test]]
+name = "detector_botd"
+path = "tests/detectors/detector_botd.rs"
+
+[[test]]
+name = "detector_rebrowser"
+path = "tests/detectors/detector_rebrowser.rs"
+
+[[test]]
+name = "detector_sannysoft"
+path = "tests/detectors/detector_sannysoft.rs"
+
+[[test]]
+name = "detector_browserleaks"
+path = "tests/detectors/detector_browserleaks.rs"
+
+[[test]]
+name = "detector_pixelscan"
+path = "tests/detectors/detector_pixelscan.rs"
+
+[[test]]
+name = "detector_iphey"
+path = "tests/detectors/detector_iphey.rs"
+
+[[test]]
+name = "detector_incolumitas"
+path = "tests/detectors/detector_incolumitas.rs"
+
+[[test]]
+name = "detector_turnstile_and_antibot"
+path = "tests/detectors/detector_turnstile_and_antibot.rs"
+
+[[test]]
+name = "detector_creepjs"
+path = "tests/detectors/detector_creepjs.rs"
+
+[[test]]
+name = "detector_live_identities_and_supercookies"
+path = "tests/detectors/detector_live_identities_and_supercookies.rs"
+
+[[test]]
+name = "plugins_stealth_and_containers"
+path = "tests/plugins/plugins_stealth_and_containers.rs"
