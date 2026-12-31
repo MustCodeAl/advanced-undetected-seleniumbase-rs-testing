@@ -3881,7 +3881,7 @@ dependencies = [
 [[package]]
 name = "seleniumbase-rs"
 version = "0.20.0"
-source = "git+https://github.com/MustCodeAl/seleniumbase-rs?tag=v0.20.0#5413d80ec115f8e315faa73b8ba68dec109bd25c"
+source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=5a636df1#5a636df1305229a1a2e11a258e93420d467ef93a"
 dependencies = [
  "anstream",
  "argon2",
@@ -3936,7 +3936,7 @@ source = "git+https://github.com/MustCodeAl/seleniumbase-rs-plugins?rev=e520df13
 [[package]]
 name = "seleniumbase-rs-converter"
 version = "0.20.0"
-source = "git+https://github.com/MustCodeAl/seleniumbase-rs?tag=v0.20.0#5413d80ec115f8e315faa73b8ba68dec109bd25c"
+source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=5a636df1#5a636df1305229a1a2e11a258e93420d467ef93a"
 dependencies = [
  "serde",
  "serde_json",
@@ -3946,7 +3946,7 @@ dependencies = [
 [[package]]
 name = "seleniumbase-rs-playwright"
 version = "0.20.0"
-source = "git+https://github.com/MustCodeAl/seleniumbase-rs?tag=v0.20.0#5413d80ec115f8e315faa73b8ba68dec109bd25c"
+source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=5a636df1#5a636df1305229a1a2e11a258e93420d467ef93a"
 dependencies = [
  "rustwright",
  "seleniumbase-rs",

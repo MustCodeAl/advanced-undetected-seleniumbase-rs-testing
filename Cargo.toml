@@ -29,6 +29,12 @@ seleniumbase-rs-plugin-proxy-health = { version = "0.20.0", git = "https://githu
 seleniumbase-rs-plugin-shield = { version = "0.20.0", git = "https://github.com/MustCodeAl/seleniumbase-rs-plugins", rev = "e520df135d2c763d5f0d9d2af26033b067ae06b1" }
 tempfile = "3"
 
+# Unify seleniumbase-rs across direct deps and seleniumbase-rs-stealth onto post-v0.20.0
+# main containing the ShadowRoot ChromedriverPatcher and Firefox BiDi webdriver fixes.
+[patch."https://github.com/MustCodeAl/seleniumbase-rs"]
+seleniumbase-rs = { git = "https://gitlab.com/seleniumbaserust/seleniumbase-rs.git", rev = "5a636df1" }
+seleniumbase-rs-playwright = { git = "https://gitlab.com/seleniumbaserust/seleniumbase-rs.git", rev = "5a636df1" }
+
 [lints.rust]
 unsafe_code = "forbid"
 unsafe_op_in_unsafe_fn = "warn"
