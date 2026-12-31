@@ -4,15 +4,17 @@
 //! CSS media queries, child realms) and high-level JS evasions (`StealthLayer`, `StealthScriptBundle`)
 //! agree with zero leaks between levels.
 
-use advanced_undetected_seleniumbase_rs_testing::browsers::headless_from_env;
+use advanced_undetected_seleniumbase_rs_testing::browsers::{
+    headless_from_env, launch_options_for,
+};
 use advanced_undetected_seleniumbase_rs_testing::harness::LoopbackServer;
 use advanced_undetected_seleniumbase_rs_testing::{
     require, require_contains, require_non_empty_str, require_not_contains_ci,
 };
-use seleniumbase_rs::Result;
 use seleniumbase_rs::sb_cdp::{Browser, LaunchOptions};
+use seleniumbase_rs::{Result, SeleniumBaseError};
 use seleniumbase_rs_stealth::prelude::{
-    LaunchOptionsFingerprintExt, OsType, PageFingerprintExt, StealthLayer,
+    Fingerprint, LaunchOptionsFingerprintExt, OsType, PageFingerprintExt, StealthLayer,
 };
 
 const CROSS_LEVEL_LEAK_JS: &str = r#"(async () => {
@@ -218,6 +220,202 @@ async fn high_level_stealth_layer_has_zero_wire_realm_prototype_or_gpu_leaks() -
             format!("CSS media query width disagreed with window.innerWidth: {snap}"),
         )?;
         Ok(())
+    }
+    .await;
+
+    let close_res = browser.close().await;
+    outcome?;
+    close_res
+}
+
+const DESCRIPTOR_AND_WORKER_TZ_JS: &str = r#"(async () => {
+    const webdriverDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, "webdriver");
+    const getterNames = [
+        "webdriver",
+        "userAgent",
+        "platform",
+        "languages",
+        "hardwareConcurrency",
+        "plugins",
+        "vendor"
+    ];
+    const getterToStrings = {};
+    for (const name of getterNames) {
+        const desc = Object.getOwnPropertyDescriptor(Navigator.prototype, name);
+        getterToStrings[name] = desc && typeof desc.get === "function"
+            ? Function.prototype.toString.call(desc.get)
+            : null;
+    }
+    const permQueryToString = navigator.permissions && navigator.permissions.query
+        ? Function.prototype.toString.call(navigator.permissions.query)
+        : null;
+    const fnToStringSelf = Function.prototype.toString.call(Function.prototype.toString);
+
+    const worker = await new Promise((resolve, reject) => {
+        const w = new Worker("/worker.js");
+        const timer = setTimeout(() => { w.terminate(); reject(new Error("worker timeout")); }, 5000);
+        w.onmessage = (ev) => { clearTimeout(timer); w.terminate(); resolve(ev.data); };
+        w.onerror = (err) => { clearTimeout(timer); w.terminate(); reject(err); };
+        w.postMessage("go");
+    });
+
+    return {
+        webdriverValue: navigator.webdriver,
+        ownNavHasWebdriver: Object.prototype.hasOwnProperty.call(navigator, "webdriver"),
+        webdriverDesc: webdriverDesc ? {
+            hasGetter: typeof webdriverDesc.get === "function",
+            hasSetter: typeof webdriverDesc.set === "function",
+            enumerable: Boolean(webdriverDesc.enumerable),
+            configurable: Boolean(webdriverDesc.configurable)
+        } : null,
+        getterToStrings,
+        permQueryToString,
+        fnToStringSelf,
+        mainTz: {
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            timezoneOffset: new Date().getTimezoneOffset(),
+            janOffset: new Date(Date.UTC(2026, 0, 15, 12, 0, 0)).getTimezoneOffset(),
+            julOffset: new Date(Date.UTC(2026, 6, 15, 12, 0, 0)).getTimezoneOffset()
+        },
+        workerTz: {
+            timeZone: worker.timeZone,
+            timezoneOffset: worker.timezoneOffset,
+            janOffset: worker.janOffset,
+            julOffset: worker.julOffset
+        }
+    };
+})()"#;
+
+fn verify_native_descriptors(snap: &serde_json::Value) -> Result<()> {
+    require(
+        snap.get("webdriverValue")
+            .and_then(serde_json::Value::as_bool)
+            == Some(false),
+        format!("navigator.webdriver must evaluate to false: {snap}"),
+    )?;
+    require(
+        snap.get("ownNavHasWebdriver")
+            .and_then(serde_json::Value::as_bool)
+            == Some(false),
+        "navigator must not carry an own `webdriver` property",
+    )?;
+
+    let desc = snap.get("webdriverDesc").ok_or_else(|| {
+        SeleniumBaseError::assertion_failed(
+            "missing Navigator.prototype webdriver descriptor in probe",
+        )
+    })?;
+    require(
+        desc.get("hasGetter").and_then(serde_json::Value::as_bool) == Some(true)
+            && desc.get("hasSetter").and_then(serde_json::Value::as_bool) == Some(false)
+            && desc.get("enumerable").and_then(serde_json::Value::as_bool) == Some(true)
+            && desc
+                .get("configurable")
+                .and_then(serde_json::Value::as_bool)
+                == Some(true),
+        format!("Navigator.prototype webdriver descriptor shape drifted: {desc}"),
+    )?;
+
+    let to_strings = snap
+        .get("getterToStrings")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| SeleniumBaseError::assertion_failed("missing getterToStrings map"))?;
+    for (prop, raw) in to_strings {
+        let rendered = raw.as_str().ok_or_else(|| {
+            SeleniumBaseError::assertion_failed(format!(
+                "Navigator.prototype.{prop} missing getter function"
+            ))
+        })?;
+        require_contains(
+            rendered,
+            "[native code]",
+            &format!("Navigator.prototype.{prop} getter toString"),
+        )?;
+        require_not_contains_ci(
+            rendered,
+            "return",
+            &format!("Navigator.prototype.{prop} getter body leaked JS source"),
+        )?;
+    }
+
+    let perm_str = require_non_empty_str(snap, "permQueryToString", "permissions.query toString")?;
+    require_contains(perm_str, "[native code]", "permissions.query toString")?;
+    let fn_self = require_non_empty_str(snap, "fnToStringSelf", "Function.prototype.toString")?;
+    require_contains(fn_self, "[native code]", "Function.prototype.toString self")
+}
+
+fn verify_main_and_worker_timezone(snap: &serde_json::Value) -> Result<()> {
+    let main_tz = snap
+        .get("mainTz")
+        .ok_or_else(|| SeleniumBaseError::assertion_failed("missing mainTz"))?;
+    let worker_tz = snap
+        .get("workerTz")
+        .ok_or_else(|| SeleniumBaseError::assertion_failed("missing workerTz"))?;
+
+    let main_iana = require_non_empty_str(main_tz, "timeZone", "main timeZone")?;
+    let worker_iana = require_non_empty_str(worker_tz, "timeZone", "worker timeZone")?;
+    require(
+        main_iana == "America/New_York" && worker_iana == "America/New_York",
+        format!(
+            "expected America/New_York in main & worker, got main={main_iana} worker={worker_iana}"
+        ),
+    )?;
+
+    let main_now = main_tz
+        .get("timezoneOffset")
+        .and_then(serde_json::Value::as_i64);
+    let worker_now = worker_tz
+        .get("timezoneOffset")
+        .and_then(serde_json::Value::as_i64);
+    require(
+        main_now.is_some()
+            && main_now == worker_now
+            && (main_now == Some(300) || main_now == Some(240)),
+        format!(
+            "main/worker current getTimezoneOffset drifted for America/New_York: main={main_tz} worker={worker_tz}"
+        ),
+    )?;
+    require(
+        main_tz.get("janOffset").and_then(serde_json::Value::as_i64) == Some(300)
+            && worker_tz
+                .get("janOffset")
+                .and_then(serde_json::Value::as_i64)
+                == Some(300),
+        format!(
+            "January EST offset must be 300 in main & worker: main={main_tz} worker={worker_tz}"
+        ),
+    )?;
+    require(
+        main_tz.get("julOffset").and_then(serde_json::Value::as_i64) == Some(240)
+            && worker_tz
+                .get("julOffset")
+                .and_then(serde_json::Value::as_i64)
+                == Some(240),
+        format!("July EDT offset must be 240 in main & worker: main={main_tz} worker={worker_tz}"),
+    )
+}
+
+#[tokio::test]
+async fn spoofed_getters_preserve_native_descriptors_and_worker_timezone_offset_parity()
+-> Result<()> {
+    let server = LoopbackServer::start().await?;
+    let fingerprint = Fingerprint::windows_desktop()
+        .to_builder()
+        .timezone("America/New_York")
+        .hardware_concurrency(12)
+        .build()?;
+    let layer = StealthLayer::new(fingerprint);
+
+    let opts = launch_options_for(None)?.with_stealth(&layer)?;
+    let browser = Browser::launch(opts).await?;
+
+    let outcome: Result<()> = async {
+        let page = browser.new_page().await?;
+        page.apply_stealth(&layer).await?;
+        page.goto(&server.base_url()).await?;
+        let snap = page.evaluate(DESCRIPTOR_AND_WORKER_TZ_JS).await?;
+        verify_native_descriptors(&snap)?;
+        verify_main_and_worker_timezone(&snap)
     }
     .await;
 

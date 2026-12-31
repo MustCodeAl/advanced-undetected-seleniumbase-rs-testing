@@ -45,6 +45,80 @@ fn require_string_array(obj: &Value, key: &str, context: &str) -> Result<Vec<Str
     Ok(out)
 }
 
+fn verify_frame_parity(
+    frame: &Value,
+    label: &str,
+    main_ua: &str,
+    main_platform: &str,
+) -> Result<()> {
+    require_false_flag(frame, "webdriver", label)?;
+    let frame_ua = require_non_empty_str(frame, "userAgent", label)?;
+    let frame_platform = require_non_empty_str(frame, "platform", label)?;
+    require(
+        frame_ua == main_ua,
+        format!("{label}.userAgent `{frame_ua}` != main.userAgent `{main_ua}`"),
+    )?;
+    require(
+        frame_platform == main_platform,
+        format!("{label}.platform `{frame_platform}` != main.platform `{main_platform}`"),
+    )
+}
+
+fn verify_worker_parity(main: &Value, worker: &Value) -> Result<()> {
+    let main_ua = require_non_empty_str(main, "userAgent", "main")?;
+    let main_platform = require_non_empty_str(main, "platform", "main")?;
+    let main_tz = require_non_empty_str(main, "timeZone", "main")?;
+    let main_langs = require_string_array(main, "languages", "main")?;
+    let main_cores = main
+        .get("hardwareConcurrency")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let main_ua_platform = require_non_empty_str(main, "uaDataPlatform", "main")?;
+
+    let worker_ua = require_non_empty_str(worker, "userAgent", "worker")?;
+    let worker_platform = require_non_empty_str(worker, "platform", "worker")?;
+    let worker_tz = require_non_empty_str(worker, "timeZone", "worker")?;
+    let worker_langs = require_string_array(worker, "languages", "worker")?;
+    let worker_cores = worker
+        .get("hardwareConcurrency")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let worker_ua_platform = require_non_empty_str(worker, "uaDataPlatform", "worker")?;
+
+    require(
+        worker_ua == main_ua,
+        format!("worker.userAgent `{worker_ua}` != main.userAgent `{main_ua}`"),
+    )?;
+    require(
+        worker_platform == main_platform,
+        format!("worker.platform `{worker_platform}` != main.platform `{main_platform}`"),
+    )?;
+    require(
+        worker_tz == main_tz,
+        format!("worker.timeZone `{worker_tz}` != main.timeZone `{main_tz}`"),
+    )?;
+    require(
+        worker_langs == main_langs,
+        format!("worker.languages `{worker_langs:?}` != main.languages `{main_langs:?}`"),
+    )?;
+    require(
+        main_cores > 0 && worker_cores == main_cores,
+        format!(
+            "worker.hardwareConcurrency `{worker_cores}` != main.hardwareConcurrency `{main_cores}`"
+        ),
+    )?;
+    require(
+        main_ua_platform == "Windows",
+        format!("main.uaDataPlatform expected `Windows`, got `{main_ua_platform}`"),
+    )?;
+    require(
+        worker_ua_platform == main_ua_platform,
+        format!(
+            "worker.uaDataPlatform `{worker_ua_platform}` != main.uaDataPlatform `{main_ua_platform}`"
+        ),
+    )
+}
+
 #[tokio::test]
 async fn balanced_stealth_layer_aligns_main_iframes_and_worker() -> Result<()> {
     let server = LoopbackServer::start().await?;
@@ -70,56 +144,11 @@ async fn balanced_stealth_layer_aligns_main_iframes_and_worker() -> Result<()> {
     let worker = require_section(&snapshot, "worker")?;
 
     require_false_flag(main, "webdriver", "main")?;
-    require_false_flag(srcdoc, "webdriver", "srcdoc")?;
-    require_false_flag(same_origin, "webdriver", "sameOrigin")?;
-
     let main_ua = require_non_empty_str(main, "userAgent", "main")?;
     let main_platform = require_non_empty_str(main, "platform", "main")?;
-    let main_tz = require_non_empty_str(main, "timeZone", "main")?;
-    let main_langs = require_string_array(main, "languages", "main")?;
     require_not_contains_ci(main_ua, "HeadlessChrome", "main.userAgent")?;
 
-    let srcdoc_ua = require_non_empty_str(srcdoc, "userAgent", "srcdoc")?;
-    let srcdoc_platform = require_non_empty_str(srcdoc, "platform", "srcdoc")?;
-    require(
-        srcdoc_ua == main_ua,
-        format!("srcdoc.userAgent `{srcdoc_ua}` != main.userAgent `{main_ua}`"),
-    )?;
-    require(
-        srcdoc_platform == main_platform,
-        format!("srcdoc.platform `{srcdoc_platform}` != main.platform `{main_platform}`"),
-    )?;
-
-    let same_origin_ua = require_non_empty_str(same_origin, "userAgent", "sameOrigin")?;
-    let same_origin_platform = require_non_empty_str(same_origin, "platform", "sameOrigin")?;
-    require(
-        same_origin_ua == main_ua,
-        format!("sameOrigin.userAgent `{same_origin_ua}` != main.userAgent `{main_ua}`"),
-    )?;
-    require(
-        same_origin_platform == main_platform,
-        format!("sameOrigin.platform `{same_origin_platform}` != main.platform `{main_platform}`"),
-    )?;
-
-    let worker_ua = require_non_empty_str(worker, "userAgent", "worker")?;
-    let worker_platform = require_non_empty_str(worker, "platform", "worker")?;
-    let worker_tz = require_non_empty_str(worker, "timeZone", "worker")?;
-    let worker_langs = require_string_array(worker, "languages", "worker")?;
-
-    require(
-        worker_ua == main_ua,
-        format!("worker.userAgent `{worker_ua}` != main.userAgent `{main_ua}`"),
-    )?;
-    require(
-        worker_platform == main_platform,
-        format!("worker.platform `{worker_platform}` != main.platform `{main_platform}`"),
-    )?;
-    require(
-        worker_tz == main_tz,
-        format!("worker.timeZone `{worker_tz}` != main.timeZone `{main_tz}`"),
-    )?;
-    require(
-        worker_langs == main_langs,
-        format!("worker.languages `{worker_langs:?}` != main.languages `{main_langs:?}`"),
-    )
+    verify_frame_parity(srcdoc, "srcdoc", main_ua, main_platform)?;
+    verify_frame_parity(same_origin, "sameOrigin", main_ua, main_platform)?;
+    verify_worker_parity(main, worker)
 }

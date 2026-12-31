@@ -8,6 +8,8 @@ use advanced_undetected_seleniumbase_rs_testing::{
 };
 use seleniumbase_rs::Result;
 use seleniumbase_rs::sb_cdp::Browser;
+use seleniumbase_rs_stealth::identity::capture::capture_expression;
+use seleniumbase_rs_stealth::identity::fingerprint::BrowserType;
 use seleniumbase_rs_stealth::identity::fingerprint::mimic::{Build, Machine, Place, Specimen};
 use seleniumbase_rs_stealth::prelude::{
     Fingerprint, LaunchOptionsFingerprintExt, OsType, PageFingerprintExt, Spoof, StealthLayer,
@@ -137,6 +139,41 @@ fn spoof_five_states_and_stealth_policy_tiers_round_trip() -> Result<()> {
     Ok(())
 }
 
+async fn replay_and_verify_capture(
+    server: &LoopbackServer,
+    fingerprint: Fingerprint,
+    expected_platform: &str,
+    label: &str,
+) -> Result<()> {
+    let replay_layer = StealthLayer::new(fingerprint);
+    let replay_opts = launch_options_for(None)?.with_stealth(&replay_layer)?;
+    let browser = Browser::launch(replay_opts).await?;
+
+    let outcome: Result<()> = async {
+        let page = browser.new_page().await?;
+        page.apply_stealth(&replay_layer).await?;
+        page.goto(&server.base_url()).await?;
+
+        let audit = page.evaluate(NAVIGATOR_AUDIT_JS).await?;
+        let ua = require_non_empty_str(&audit, "userAgent", label)?;
+        let platform = require_non_empty_str(&audit, "platform", label)?;
+        require_not_contains_ci(ua, "HeadlessChrome", label)?;
+        require(
+            platform == expected_platform,
+            format!("{label}: replayed platform drifted: `{expected_platform}` vs `{platform}`"),
+        )?;
+        require(
+            audit.get("webdriver").and_then(serde_json::Value::as_bool) == Some(false),
+            format!("{label}: replayed session must keep navigator.webdriver false"),
+        )
+    }
+    .await;
+
+    let close_res = browser.close().await;
+    outcome?;
+    close_res
+}
+
 #[tokio::test]
 async fn live_browser_applies_mimicked_machine_and_place_and_replays_capture() -> Result<()> {
     let server = LoopbackServer::start().await?;
@@ -150,9 +187,18 @@ async fn live_browser_applies_mimicked_machine_and_place_and_replays_capture() -
             seleniumbase_rs::SeleniumBaseError::assertion_failed("no Place specimens available")
         })?;
 
+    let build = Build::all()
+        .find(|b| b.os() == machine.os() && b.browser() == BrowserType::Chromium)
+        .ok_or_else(|| {
+            seleniumbase_rs::SeleniumBaseError::assertion_failed(
+                "no Chromium Build specimen matches selected Machine OS",
+            )
+        })?;
+
     let mimicked = Fingerprint::builder()
-        .os_type(OsType::Windows)
+        .os_type(machine.os())
         .seed(4242)
+        .mimic(build)
         .mimic(machine)
         .mimic(place)
         .build()?;
@@ -160,50 +206,53 @@ async fn live_browser_applies_mimicked_machine_and_place_and_replays_capture() -
 
     let launch_opts = launch_options_for(None)?.with_stealth(&layer)?;
     let browser = Browser::launch(launch_opts).await?;
-    let page = browser.new_page().await?;
-    page.apply_stealth(&layer).await?;
-    page.goto(&server.base_url()).await?;
+    let captured_outcome: Result<_> = async {
+        let page = browser.new_page().await?;
+        page.apply_stealth(&layer).await?;
+        page.goto(&server.base_url()).await?;
 
-    let audit = page.evaluate(NAVIGATOR_AUDIT_JS).await?;
-    let ua = require_non_empty_str(&audit, "userAgent", "mimic audit")?;
-    require_not_contains_ci(ua, "HeadlessChrome", "mimic UA")?;
-    require(
-        audit.get("webdriver").and_then(serde_json::Value::as_bool) == Some(false),
-        "mimicked session must not report navigator.webdriver == true",
-    )?;
+        let audit = page.evaluate(NAVIGATOR_AUDIT_JS).await?;
+        let ua = require_non_empty_str(&audit, "userAgent", "mimic audit")?;
+        require_not_contains_ci(ua, "HeadlessChrome", "mimic UA")?;
+        require(
+            audit.get("webdriver").and_then(serde_json::Value::as_bool) == Some(false),
+            "mimicked session must not report navigator.webdriver == true",
+        )?;
 
-    let captured = page.capture_fingerprint().await?;
-    let raw_capture = serde_json::to_value(&captured).map_err(|err| {
-        seleniumbase_rs::SeleniumBaseError::assertion_failed(format!(
-            "failed to serialize CapturedFingerprint: {err}"
-        ))
-    })?;
-    browser.close().await?;
+        let raw_probe = page.evaluate(&capture_expression()).await?;
+        let captured = page.capture_fingerprint().await?;
+        Ok((audit, raw_probe, captured))
+    }
+    .await;
+    let close_res = browser.close().await;
+    let (audit, raw_probe, captured) = captured_outcome?;
+    close_res?;
 
-    let replayed = Fingerprint::from_capture(&raw_capture)?;
-    let replay_layer = StealthLayer::new(replayed);
-    let replay_opts = launch_options_for(None)?.with_stealth(&replay_layer)?;
-    let browser2 = Browser::launch(replay_opts).await?;
-    let page2 = browser2.new_page().await?;
-    page2.apply_stealth(&replay_layer).await?;
-    page2.goto(&server.base_url()).await?;
-
-    let audit2 = page2.evaluate(NAVIGATOR_AUDIT_JS).await?;
-    let ua2 = require_non_empty_str(&audit2, "userAgent", "replayed audit")?;
     let platform1 = require_non_empty_str(&audit, "platform", "mimic platform")?;
-    let platform2 = require_non_empty_str(&audit2, "platform", "replayed platform")?;
-    browser2.close().await?;
+    let from_raw = Fingerprint::from_capture(&raw_probe)?;
+    let raw_report = from_raw.validate();
+    require(
+        raw_report.errors.is_empty(),
+        format!(
+            "Fingerprint::from_capture failed validation: {:?}",
+            raw_report.errors
+        ),
+    )?;
 
-    require_not_contains_ci(ua2, "HeadlessChrome", "replayed UA")?;
-    require(
-        platform1 == platform2,
-        format!("replayed capture platform drifted: `{platform1}` vs `{platform2}`"),
-    )?;
-    require(
-        audit2.get("webdriver").and_then(serde_json::Value::as_bool) == Some(false),
-        "replayed session must keep navigator.webdriver false",
-    )?;
-    Ok(())
+    Box::pin(replay_and_verify_capture(
+        &server,
+        from_raw,
+        platform1,
+        "from_capture raw probe",
+    ))
+    .await?;
+    Box::pin(replay_and_verify_capture(
+        &server,
+        captured.fingerprint,
+        platform1,
+        "CapturedFingerprint replay",
+    ))
+    .await
 }
 
 #[tokio::test]

@@ -177,6 +177,10 @@ async fn firefox_bidi_driverless_headless_and_headed_pass_gecko_audit() -> Resul
             let ua = require_non_empty_str(&audit, "userAgent", "Firefox BiDi audit")?;
             require_contains(ua, "Firefox", "Firefox BiDi UA")?;
             require(
+                audit.get("webdriver").and_then(serde_json::Value::as_bool) == Some(false),
+                format!("Firefox BiDi leaked navigator.webdriver (headless={headless}): {audit}"),
+            )?;
+            require(
                 audit.get("hasChrome").and_then(serde_json::Value::as_bool) == Some(false),
                 format!("Firefox BiDi should not expose window.chrome (headless={headless})"),
             )?;

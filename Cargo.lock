@@ -41,6 +41,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
+ "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -691,7 +692,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.14",
 ]
 
 [[package]]
@@ -3881,7 +3882,7 @@ dependencies = [
 [[package]]
 name = "seleniumbase-rs"
 version = "0.20.0"
-source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=5a636df1#5a636df1305229a1a2e11a258e93420d467ef93a"
+source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=4cbe2058#4cbe2058f4381b6c7fe8fbc0dfb73f82dd122684"
 dependencies = [
  "anstream",
  "argon2",
@@ -3936,7 +3937,7 @@ source = "git+https://github.com/MustCodeAl/seleniumbase-rs-plugins?rev=e520df13
 [[package]]
 name = "seleniumbase-rs-converter"
 version = "0.20.0"
-source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=5a636df1#5a636df1305229a1a2e11a258e93420d467ef93a"
+source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=4cbe2058#4cbe2058f4381b6c7fe8fbc0dfb73f82dd122684"
 dependencies = [
  "serde",
  "serde_json",
@@ -3946,7 +3947,7 @@ dependencies = [
 [[package]]
 name = "seleniumbase-rs-playwright"
 version = "0.20.0"
-source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=5a636df1#5a636df1305229a1a2e11a258e93420d467ef93a"
+source = "git+https://gitlab.com/seleniumbaserust/seleniumbase-rs.git?rev=4cbe2058#4cbe2058f4381b6c7fe8fbc0dfb73f82dd122684"
 dependencies = [
  "rustwright",
  "seleniumbase-rs",
@@ -4028,7 +4029,7 @@ dependencies = [
 [[package]]
 name = "seleniumbase-rs-stealth"
 version = "0.20.0"
-source = "git+https://github.com/MustCodeAl/seleniumbase-rs-stealth?rev=14dce8477222334b2569284f37f3ed612517d660#14dce8477222334b2569284f37f3ed612517d660"
+source = "git+https://github.com/MustCodeAl/seleniumbase-rs-stealth?rev=1a40ff4dd9a34f0c7a7455371704d26f8e15ba45#1a40ff4dd9a34f0c7a7455371704d26f8e15ba45"
 dependencies = [
  "antibot-detector 0.20.0 (git+https://github.com/MustCodeAl/seleniumbase-rs-plugins?tag=v0.20.0)",
  "arc-swap",
@@ -4466,7 +4467,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

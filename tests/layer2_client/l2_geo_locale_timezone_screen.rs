@@ -31,6 +31,13 @@ fn require_true_flag(obj: &Value, key: &str, context: &str) -> Result<()> {
     require(flag, format!("{context}: expected `{key}` to be true"))
 }
 
+fn require_false_flag(obj: &Value, key: &str, context: &str) -> Result<()> {
+    let flag = obj.get(key).and_then(Value::as_bool).ok_or_else(|| {
+        SeleniumBaseError::assertion_failed(format!("{context}: missing bool `{key}`"))
+    })?;
+    require(!flag, format!("{context}: expected `{key}` to be false"))
+}
+
 fn verify_berlin_locale_and_timezone(snapshot: &Value, ctx: &str) -> Result<()> {
     let time_zone = require_non_empty_str(snapshot, "timeZone", ctx)?;
     require(
@@ -99,7 +106,9 @@ fn verify_desktop_geometry(snapshot: &Value, ctx: &str) -> Result<()> {
     )?;
 
     require_true_flag(snapshot, "hoverHover", ctx)?;
-    require_true_flag(snapshot, "pointerFine", ctx)
+    require_true_flag(snapshot, "anyHoverHover", ctx)?;
+    require_true_flag(snapshot, "pointerFine", ctx)?;
+    require_true_flag(snapshot, "anyPointerFine", ctx)
 }
 
 #[tokio::test]
@@ -137,4 +146,58 @@ async fn berlin_locale_timezone_and_desktop_geometry_stay_coherent() -> Result<(
 
     verify_berlin_locale_and_timezone(&snapshot, "berlin_desktop")?;
     verify_desktop_geometry(&snapshot, "berlin_desktop")
+}
+
+#[tokio::test]
+async fn mobile_android_persona_exposes_touch_media_queries_and_mobile_viewport() -> Result<()> {
+    let fingerprint = Fingerprint::android_mobile()
+        .to_builder()
+        .timezone("Asia/Tokyo")
+        .locale("ja-JP")
+        .languages("ja-JP,ja,en")
+        .accept_languages("ja-JP,ja;q=0.9,en-US;q=0.8,en;q=0.7")
+        .screen(390, 844)
+        .build()?;
+    let layer = StealthLayer::new(fingerprint);
+
+    let server = LoopbackServer::start().await?;
+    let options = launch_options_for(None)?.with_stealth(&layer)?;
+    let browser = Browser::launch(options).await?;
+
+    let probe_result = async {
+        let page = browser.default_page().await?;
+        page.apply_stealth(&layer).await?;
+        page.goto(&server.base_url()).await?;
+        page.evaluate(GEO_LOCALE_SCREEN_JS).await
+    }
+    .await;
+
+    browser.close().await?;
+    let snapshot = probe_result?;
+    let ctx = "android_mobile";
+
+    let time_zone = require_non_empty_str(&snapshot, "timeZone", ctx)?;
+    require(
+        time_zone == "Asia/Tokyo",
+        format!("{ctx}: expected timeZone `Asia/Tokyo`, got `{time_zone}`"),
+    )?;
+    require(
+        require_i64_field(&snapshot, "timezoneOffset", ctx)? == -540,
+        format!("{ctx}: expected Asia/Tokyo offset -540, got {snapshot}"),
+    )?;
+    let language = require_non_empty_str(&snapshot, "language", ctx)?;
+    require(
+        language.to_ascii_lowercase().starts_with("ja"),
+        format!("{ctx}: expected Japanese language tag, got `{language}`"),
+    )?;
+    require(
+        require_i64_field(&snapshot, "screenWidth", ctx)? == 390
+            && require_i64_field(&snapshot, "screenHeight", ctx)? == 844,
+        format!("{ctx}: expected mobile screen 390x844, got {snapshot}"),
+    )?;
+
+    require_true_flag(&snapshot, "hoverNone", ctx)?;
+    require_true_flag(&snapshot, "pointerCoarse", ctx)?;
+    require_false_flag(&snapshot, "hoverHover", ctx)?;
+    require_false_flag(&snapshot, "pointerFine", ctx)
 }
